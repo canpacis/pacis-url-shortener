@@ -30,7 +30,7 @@ func (h *Home) Page() Node {
 		Class("w-screen min-h-screen flex items-center justify-center px-4"),
 
 		Div(
-			Class("md:max-w-9/12 lg:max-w-6/12 xl:max-w-2xl w-full flex flex-col gap-10 items-center"),
+			Class("md:max-w-9/12 lg:max-w-7/12 xl:max-w-2xl w-full flex flex-col gap-10 items-center"),
 
 			Component(Profile),
 			ShortenForm(),
@@ -41,17 +41,18 @@ func (h *Home) Page() Node {
 
 func Profile(ctx context.Context) Node {
 	user := middleware.GetUser[*core.Record](ctx)
-	avatar := "/api/files/" + user.BaseFilesPath() + "/" + user.GetString("avatar")
+	avatar := user.GetString("avatar")
+	avatarURL := "/api/files/" + user.BaseFilesPath() + "/" + avatar
 
 	return Div(
 		Class("flex flex-col gap-4 items-center"),
 
-		Span(
+		If(len(avatar) > 0, Span(
 			StyleAttr("view-transition-name: avatar;"),
 			Class("relative flex h-16 w-16 shrink-0 overflow-hidden rounded-full"),
 
-			Img(Class("aspect-square h-full w-full"), Alt(user.GetString("name")), Src(avatar)),
-		),
+			Img(Class("aspect-square h-full w-full"), Alt(user.GetString("name")), Src(avatarURL)),
+		)),
 		H1(
 			StyleAttr("view-transition-name: name;"),
 			Class("text-2xl font-semibold max-w-2xs text-center"),
@@ -82,30 +83,52 @@ func Profile(ctx context.Context) Node {
 
 func ShortenForm() Node {
 	return Form(
-		Class("w-full flex gap-2"),
+		x.Data("urls"),
+		x.On("submit", "shorten", x.Prevent),
+		Class("w-full flex flex-col gap-4"),
 
-		Input(
-			Required,
-			Type("url"),
-			Placeholder("Shorten your link"),
-			Class("placeholder:text-muted-foreground selection:bg-primary selection:text-primary-foreground dark:bg-input/30 border-input w-full min-w-0 rounded-md border bg-transparent px-3 py-1 text-base shadow-xs transition-[color,box-shadow] outline-none file:inline-flex file:h-7 file:border-0 file:bg-transparent file:text-sm file:font-medium disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 md:text-sm focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive"),
-			Class("w-full h-12"),
-		),
-		Button(
-			Class("bg-primary text-primary-foreground shadow hover:bg-primary/90 inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 h-12 px-4 py-2"),
+		Div(
+			Class("w-full flex gap-2"),
 
-			Text("Shorten"),
+			Input(
+				Required,
+				x.Model("url"),
+				Type("url"),
+				Placeholder("Shorten your link"),
+				Class("placeholder:text-muted-foreground selection:bg-primary selection:text-primary-foreground dark:bg-input/30 border-input w-full min-w-0 rounded-md border bg-transparent px-3 py-1 text-base shadow-xs transition-[color,box-shadow] outline-none file:inline-flex file:h-7 file:border-0 file:bg-transparent file:text-sm file:font-medium disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 md:text-sm focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive"),
+				Class("w-full h-12"),
+			),
+			Button(
+				Class("bg-primary text-primary-foreground shadow hover:bg-primary/90 inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 h-12 px-4 py-2"),
+
+				Text("Shorten"),
+			),
 		),
+		P(Class("text-sm text-destructive"), x.Show("error != ''"), x.Text("error")),
 	)
 }
 
-func ShortEntryNode(e data.ShortEntry) Node {
+func ShortEntryNode(e *data.ShortEntry) Node {
 	return Div(
-		Class("w-full border border-border rounded-md p-4 flex flex-col md:flex-row gap-2 items-center justify-center text-center animate-in fade-in zoom-in-90"),
+		Class("w-full rounded-md grid grid-cols-1 md:grid-cols-7 gap-1 items-center animate-in fade-in zoom-in-90"),
 
-		P(Class("md:max-w-6/12 text-ellipsis overflow-hidden line-clamp-1"), Text(e.Original.String())),
-		lucide.ArrowDown(Class("size-4 shrink-0 text-muted-foreground md:-rotate-90")),
-		A(Href(e.ShortURL()), Target("_blank"), Class("flex-1 md:max-w-6/12 w-full text-sky-400 underline text-ellipsis overflow-hidden line-clamp-1"), Text(e.ShortURL())),
+		P(
+			Class("text-ellipsis overflow-hidden line-clamp-1 md:col-span-3 text-center md:text-left"),
+
+			If(e == nil, x.Text("entry.original")),
+			IfFn(e != nil, func() Item {
+				return Text(e.Original.String())
+			}),
+		),
+		lucide.ArrowDown(Class("size-4 shrink-0 text-muted-foreground mx-auto md:-rotate-90")),
+		P(
+			Class("flex-1 w-full text-sky-400 underline text-ellipsis overflow-hidden line-clamp-1 md:col-span-3 text-center md:text-right"),
+
+			If(e == nil, A(x.Bind("href", "entry.short"), Target("_blank"), x.Text("entry.short"))),
+			IfFn(e != nil, func() Item {
+				return A(Href(e.ShortURL()), Target("_blank"), Text(e.ShortURL()))
+			}),
+		),
 	)
 }
 
@@ -119,8 +142,9 @@ func (h *Home) ShortEntries(ctx context.Context) Node {
 	return Div(
 		Class("hidden flex-col gap-2 w-full data-[state=visible]:flex"),
 
+		Template(x.For("entry in $store.urls"), ShortEntryNode(nil)),
 		Map(entries, func(entry data.ShortEntry) Node {
-			return ShortEntryNode(entry)
+			return ShortEntryNode(&entry)
 		}),
 	)
 }

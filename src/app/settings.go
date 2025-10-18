@@ -3,12 +3,11 @@ package app
 import (
 	"context"
 
-	"github.com/canpacis/pacis-app/src/data"
 	. "github.com/canpacis/pacis/html"
 	"github.com/canpacis/pacis/lucide"
-	"github.com/canpacis/pacis/server"
 	"github.com/canpacis/pacis/server/metadata"
 	"github.com/canpacis/pacis/server/middleware"
+	"github.com/canpacis/pacis/x"
 	"github.com/pocketbase/pocketbase"
 	"github.com/pocketbase/pocketbase/core"
 )
@@ -28,15 +27,23 @@ func (s *Settings) Page() Node {
 		Class("w-screen min-h-screen flex items-start justify-center py-8 px-4"),
 
 		Div(
-			Class("md:max-w-9/12 lg:max-w-6/12 xl:max-w-2xl w-full flex flex-col gap-10 items-center"),
+			Class("md:max-w-9/12 lg:max-w-6/12 xl:max-w-2xl w-full flex flex-col gap-10"),
 
 			Component(SettingsHeader),
-
+			H2(Class("text-2xl font-semibold"), Text("Settings")),
 			Div(
-				Class("flex flex-col gap-2 w-full"),
+				Class("grid gap-2 grid-cols-2 w-full items-center"),
 
-				H2(Class("font-semibold text-lg mb-2"), Text("Your Namespaces")),
-				server.Async(s.NamespaceList, Div(Class("my-8"), StreamSlot, Loading)),
+				P(Text("Use dark color scheme")),
+				Div(
+					x.Data("{ checked: $store.colorScheme.value == 'dark' }"),
+					Class("flex items-center justify-end"),
+
+					SwitchCheckbox(
+						x.Bind("data-state", "checked ? 'checked' : 'unchecked'"),
+						x.On("click", "$store.colorScheme.toggle(); checked = !checked"),
+					),
+				),
 			),
 		),
 	)
@@ -44,52 +51,36 @@ func (s *Settings) Page() Node {
 
 func SettingsHeader(ctx context.Context) Node {
 	user := middleware.GetUser[*core.Record](ctx)
-	avatar := "/api/files/" + user.BaseFilesPath() + "/" + user.GetString("avatar")
+	avatar := user.GetString("avatar")
+	avatarURL := "/api/files/" + user.BaseFilesPath() + "/" + avatar
 
 	return Div(
 		Class("w-full flex gap-4 items-center"),
 
 		A(Href("/"), lucide.ArrowLeft(Class("size-6"))),
-		Span(
+		If(len(avatar) > 0, Span(
 			StyleAttr("view-transition-name: avatar;"),
 			Class("relative flex h-16 w-16 shrink-0 overflow-hidden rounded-full"),
 
-			Img(Class("aspect-square h-full w-full"), Alt(user.GetString("name")), Src(avatar)),
-		),
+			Img(Class("aspect-square h-full w-full"), Alt(user.GetString("name")), Src(avatarURL)),
+		)),
 		H1(
 			StyleAttr("view-transition-name: name;"),
-			Class("text-xl font-semibold"),
+			Class("font-semibold"),
 
 			Text(user.GetString("name")),
 		),
 	)
 }
 
-func NamespaceNode(namespace data.Namespace) Node {
-	return Div(
-		Class("border border-border w-full rounded-md p-4 flex items-center justify-between"),
+func SwitchCheckbox(items ...Item) Node {
+	return Button(
+		append(items,
+			Class("peer data-[state=checked]:bg-primary data-[state=unchecked]:bg-input focus-visible:border-ring focus-visible:ring-ring/50 dark:data-[state=unchecked]:bg-input/80 inline-flex h-[1.15rem] w-8 shrink-0 items-center rounded-full border border-transparent shadow-xs transition-all outline-none focus-visible:ring-[3px] disabled:cursor-not-allowed disabled:opacity-50 group"),
 
-		P(Text(namespace.Name)),
-		Button(
-			Class("inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 h-8 w-8 bg-destructive/10 text-destructive hover:bg-destructive/20"),
-
-			lucide.Trash2(),
-		),
-	)
-}
-
-func (s *Settings) NamespaceList(ctx context.Context) Node {
-	user := middleware.GetUser[*core.Record](ctx)
-	items, err := data.GetNamespaces(s.Client, user.Id)
-	if err != nil {
-		return P(Textf("Failed to load namespaces: %s", err))
-	}
-
-	return Div(
-		Class("hidden data-[state=visible]:flex flex-col gap-2"),
-
-		Map(items, func(item data.Namespace) Node {
-			return NamespaceNode(item)
-		}),
+			Span(
+				Class("bg-background dark:group-data-[state=unchecked]:bg-foreground dark:group-data-[state=checked]:bg-primary-foreground pointer-events-none block size-4 rounded-full ring-0 transition-transform group-data-[state=checked]:translate-x-[calc(100%-2px)] group-data-[state=unchecked]:translate-x-0"),
+			),
+		)...,
 	)
 }

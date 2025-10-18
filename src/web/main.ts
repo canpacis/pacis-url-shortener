@@ -31,6 +31,7 @@ const pb = new PocketBase("http://localhost:8090", new CookieAuthStore());
 Alpine.data("login", () => ({
   email: "",
   password: "",
+  error: "",
   async login() {
     try {
       await pb.collection("users").authWithPassword(
@@ -39,7 +40,35 @@ Alpine.data("login", () => ({
       );
       location.replace("/");
     } catch (error) {
-      console.log("failed to log in", error);
+      if (error instanceof Error) {
+        this.error = error.message;
+      } else {
+        this.error = String(error);
+      }
+    }
+  },
+}));
+
+Alpine.data("signup", () => ({
+  fullname: "",
+  email: "",
+  password: "",
+  error: "",
+  async signup() {
+    try {
+      await pb.collection("users").create({
+        email: this.email,
+        name: this.fullname,
+        password: this.password,
+        passwordConfirm: this.password,
+      });
+      location.replace("/login");
+    } catch (error) {
+      if (error instanceof Error) {
+        this.error = error.message;
+      } else {
+        this.error = String(error);
+      }
     }
   },
 }));
@@ -53,6 +82,59 @@ Alpine.data("auth", () => ({
     location.replace("/login");
   },
 }));
+
+Alpine.store("urls", []);
+
+Alpine.data("urls", () => ({
+  url: "",
+  error: "",
+  async shorten() {
+    if (!pb.authStore.record) {
+      return;
+    }
+    try {
+      const collection = pb.collection("urls");
+      const record = await collection.create({
+        original: this.url,
+        owner: pb.authStore.record.id,
+      });
+      this.url = "";
+      this.error = "";
+      (Alpine.store("urls") as unknown[]).push({
+        original: record.original,
+        short: `http://localhost:8090/s/${record.key}`,
+      });
+    } catch (error) {
+      if (error instanceof Error) {
+        this.error = error.message;
+      } else {
+        this.error = String(error);
+      }
+    }
+  },
+}));
+
+Alpine.store("colorScheme", {
+  get value(): "dark" | "light" {
+    const value = Cookies.get("pacis_color_scheme");
+    switch (value) {
+      case "dark":
+      case "light":
+        return value;
+      default:
+        return "light";
+    }
+  },
+  toggle(this: { value: "dark" | "light" }) {
+    document.body.classList.remove(this.value);
+    if (this.value === "dark") {
+      Cookies.set("pacis_color_scheme", "light");
+    } else {
+      Cookies.set("pacis_color_scheme", "dark");
+    }
+    document.body.classList.add(this.value);
+  },
+});
 
 document.querySelectorAll("a").forEach((element) => {
   element.addEventListener("click", (e) => {

@@ -22,16 +22,19 @@ func main() {
 
 	Ready(srv)
 
+	srv.Use(middleware.DefaultColorScheme)
 	auth := middleware.NewAuthentication(&app.Authenticator{Client: pb})
+
 	srv.HandlePage("/",
 		&app.Home{Client: pb},
-		app.RootLayout,
+		app.AppLayout,
 		middleware.DefaultGzip,
 		auth,
 	)
-	srv.HandlePage("/settings", &app.Settings{Client: pb}, app.RootLayout, middleware.DefaultGzip, auth)
+	srv.HandlePage("/settings", &app.Settings{Client: pb}, app.AppLayout, middleware.DefaultGzip, auth)
 	srv.HandlePage("/login", &app.Login{}, app.RootLayout, middleware.DefaultGzip)
-	srv.Handle("GET /s/{namespace}/{key}", app.Redirect(pb))
+	srv.HandlePage("/signup", &app.Signup{}, app.RootLayout, middleware.DefaultGzip)
+	srv.Handle("GET /s/{key}", app.Redirect(pb))
 
 	pb.OnServe().BindFunc(func(e *core.ServeEvent) error {
 		e.Router.GET("/", func(e *core.RequestEvent) error {
